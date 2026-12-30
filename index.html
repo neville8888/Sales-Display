@@ -15,7 +15,7 @@
   header h1 { font-size: 18px; margin: 0; font-weight: 700; letter-spacing: .01em; }
   header .brand { color: #5fd0a5; font-weight: 800; }
   .tabs { display: flex; gap: 6px; margin-left: 12px; }
-  .tabs button { background: transparent; color: var(--sub); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font-size: 13px; cursor: pointer; }
+  .tabs button { background: transparent; color: var(--sub); border: 1px solid var(--line); border-radius: 6px; padding: 8px 16px; font-size: 14px; font-weight: 600; cursor: pointer; }
   .tabs button.on { background: #1b4f9c; color: #fff; border-color: #1b4f9c; }
   .meta { margin-left: auto; font-size: 12px; color: var(--faint); text-align: right; }
   .meta b { color: var(--sub); font-weight: 600; }
@@ -45,15 +45,15 @@
   .err { background: #3a1020; border: 1px solid #7a2238; color: #ffd6de; padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; font-size: 13px; }
   .hide { display: none !important; }
   @media (max-width: 1100px) { .daily, .monthly { grid-template-columns: 1fr 1fr; } .span2 { grid-column: span 2; } }
-  @media (max-width: 700px) { .daily, .monthly { grid-template-columns: 1fr; } .span2 { grid-column: span 1; } .tabs { display: none; } }
+  @media (max-width: 700px) { .daily, .monthly { grid-template-columns: 1fr; } .span2 { grid-column: span 1; } header { flex-wrap: wrap; } .tabs { margin-left: 0; } #tRotate { display: none; } }
 </style>
 </head>
 <body>
 <header>
   <h1><span class="brand">Leverage Homes</span> · Sales Display</h1>
   <div class="tabs">
-    <button id="tDaily" class="on" onclick="show('daily')">Daily / Weekly</button>
-    <button id="tMonthly" onclick="show('monthly')">Monthly / Quarterly</button>
+    <button id="tDaily" class="on" onclick="show('daily')">Daily/Weekly Sales Dashboard</button>
+    <button id="tMonthly" onclick="show('monthly')">Monthly/Quarterly Sales Dashboard</button>
     <button id="tRotate" onclick="toggleRotate()">Rotate</button>
   </div>
   <div class="meta"><div id="asof">Loading…</div><div>Salesforce reports · refreshed hourly</div></div>
@@ -271,6 +271,7 @@ function show(v) {
   document.getElementById("monthly").classList.toggle("hide", v !== "monthly");
   document.getElementById("tDaily").classList.toggle("on", v === "daily");
   document.getElementById("tMonthly").classList.toggle("on", v === "monthly");
+  if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v);
   render();
 }
 function toggleRotate(force) {
@@ -280,7 +281,8 @@ function toggleRotate(force) {
   document.getElementById("tRotate").classList.toggle("on", !!rotateTimer);
 }
 const params = new URLSearchParams(location.search);
-if (params.get("view") === "monthly") show("monthly");
+if (params.get("view") === "monthly" || location.hash === "#monthly") show("monthly");
+window.addEventListener("hashchange", () => show(location.hash === "#monthly" ? "monthly" : "daily"));
 if (params.get("rotate") === "1") toggleRotate(true);
 window.addEventListener("resize", () => render());
 load();
