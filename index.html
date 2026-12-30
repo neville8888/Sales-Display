@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leverage Homes · Sales Display</title>
+<style>
+  :root {
+    --bg: #071428; --panel: #0b1d3a; --panel2: #0e2448; --line: #1d3a66; --ink: #ffffff; --sub: #a9bad6; --faint: #6f86ad;
+    --red: #c23934; --amber: #ca8501; --green: #00716b; --greenText: #19b3a8;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Salesforce Sans", -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 18px; border-bottom: 1px solid var(--line); background: #06112a; position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 700; letter-spacing: .01em; }
+  header .brand { color: #5fd0a5; font-weight: 800; }
+  .tabs { display: flex; gap: 6px; margin-left: 12px; }
+  .tabs button { background: transparent; color: var(--sub); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font-size: 13px; cursor: pointer; }
+  .tabs button.on { background: #1b4f9c; color: #fff; border-color: #1b4f9c; }
+  .meta { margin-left: auto; font-size: 12px; color: var(--faint); text-align: right; }
+  .meta b { color: var(--sub); font-weight: 600; }
+  main { padding: 14px; }
+  .grid { display: grid; gap: 12px; }
+  .daily { grid-template-columns: repeat(4, 1fr); }
+  .monthly { grid-template-columns: repeat(3, 1fr); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px 10px; display: flex; flex-direction: column; min-height: 0; }
+  .card h2 { font-size: 15px; font-weight: 500; margin: 0 0 8px; color: #e9f0fb; }
+  .card .foot { display: flex; justify-content: space-between; font-size: 11px; color: var(--faint); margin-top: 8px; }
+  .metric { flex: 1; display: flex; align-items: center; justify-content: center; font-weight: 300; line-height: 1; background: var(--panel2); border-radius: 4px; }
+  .span2 { grid-column: span 2; }
+  .tall { grid-row: span 2; }
+  .stack { display: grid; gap: 12px; grid-template-rows: 1fr 1fr; }
+  .stack .card { min-height: 0; }
+  .center { display: flex; align-items: center; justify-content: center; flex: 1; color: var(--sub); font-size: 13px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--sub); margin-bottom: 6px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  .bars { display: flex; flex-direction: column; gap: 6px; }
+  .bar { display: grid; grid-template-columns: 130px 1fr 36px; align-items: center; gap: 8px; font-size: 12.5px; }
+  .bar .name { text-align: right; color: #dfe8f7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar .track { display: flex; height: 22px; background: rgba(255,255,255,.04); border-radius: 2px; overflow: hidden; }
+  .bar .track span { height: 100%; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #08142b; font-weight: 700; }
+  .bar .val { color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .gaugeVal { text-align: center; font-size: 34px; font-weight: 400; margin-top: -6px; }
+  svg text { font-family: inherit; }
+  .err { background: #3a1020; border: 1px solid #7a2238; color: #ffd6de; padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; font-size: 13px; }
+  .hide { display: none !important; }
+  @media (max-width: 1100px) { .daily, .monthly { grid-template-columns: 1fr 1fr; } .span2 { grid-column: span 2; } }
+  @media (max-width: 700px) { .daily, .monthly { grid-template-columns: 1fr; } .span2 { grid-column: span 1; } .tabs { display: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="brand">Leverage Homes</span> · Sales Display</h1>
+  <div class="tabs">
+    <button id="tDaily" class="on" onclick="show('daily')">Daily / Weekly</button>
+    <button id="tMonthly" onclick="show('monthly')">Monthly / Quarterly</button>
+    <button id="tRotate" onclick="toggleRotate()">Rotate</button>
+  </div>
+  <div class="meta"><div id="asof">Loading…</div><div>Salesforce reports · refreshed hourly</div></div>
+</header>
+<main>
+  <div id="err" class="err hide"></div>
+
+  <section id="daily" class="grid daily">
+    <div class="card" style="min-height:330px"><h2>APPT. Set Today</h2><div class="metric" id="mApptToday"></div><div class="foot"><span>Report: APPT. Set Today</span></div></div>
+    <div class="stack">
+      <div class="card"><h2>LM APPT. Set Today</h2><div class="metric" id="mLm"></div><div class="foot"><span>Report: LM APPT. Set Today</span></div></div>
+      <div class="card"><h2>VP APPT. Set Today</h2><div class="metric" id="mVp"></div><div class="foot"><span>Report: VP APPT. Set Today</span></div></div>
+    </div>
+    <div class="card"><h2>APPT. Set TW</h2><div class="metric" id="mApptTw"></div><div class="foot"><span>Report: APPT. Set TW</span></div></div>
+    <div class="card"><h2>Show rate for ISA 2.0</h2><div class="metric" id="mShow"></div><div class="foot"><span>Report: Show rate for ISA 2.0 - Yesterday</span><span id="showN"></span></div></div>
+
+    <div class="card span2"><h2>In Persons Set Today</h2><div id="bInToday"></div><div class="foot"><span>Report: In Persons Set Today · by who set it, colored by VP</span></div></div>
+    <div class="card span2"><h2>In Persons Set TW</h2><div id="bInTw"></div><div class="foot"><span>Report: In Persons Set TW · by who set it, colored by VP</span></div></div>
+    <div class="card span2"><h2>Virtuals &amp; Follow-Ups Set Today</h2><div id="bVirToday"></div><div class="foot"><span>Report: Virtuals Set Today · by who set it, colored by VP</span></div></div>
+    <div class="card span2"><h2>Virtuals Set TW</h2><div id="bVirTw"></div><div class="foot"><span>Report: Virtuals Set TW · by who set it, colored by VP</span></div></div>
+  </section>
+
+  <section id="monthly" class="grid monthly hide">
+    <div class="card"><h2>Deals out of ARIP This Quarter</h2><div id="gDeals"></div><div class="foot"><span>Report: Deals Out of ARIP by Lead Source TQ</span></div></div>
+    <div class="card"><h2>Forecasted Revenue out of ARIP TQ</h2><div id="gForecast"></div><div class="foot"><span>Report: Forecasted Revenue out of ARIP TQ</span></div></div>
+    <div class="card"><h2>Closed Revenue TQ</h2><div id="gClosed"></div><div class="foot"><span>Report: Closed Revenue TQ</span></div></div>
+
+    <div class="card"><h2>Deals out of ARIP This Quarter</h2><div id="dDeals"></div><div class="foot"><span>Unique deals by Opportunity Owner</span></div></div>
+    <div class="card"><h2>Forecasted Revenue out of ARIP TQ</h2><div id="bForecast"></div><div class="foot"><span>Sum of Projected Net Revenue by Opportunity Owner</span></div></div>
+    <div class="card"><h2>Closed Revenue TQ</h2><div id="bClosed"></div><div class="foot"><span>Sum of Total Net Revenue by Opportunity Owner</span></div></div>
+
+    <div class="card"><h2>Deals out of ARIP This Month</h2><div id="fDealsTm"></div><div class="foot"><span>Report: Deals out of ARIP TM</span></div></div>
+    <div class="card"><h2>Projected Revenue out of ARIP This Month</h2><div id="fProj"></div><div class="foot"><span>Report: Projected Revenue out of ARIP QTD</span></div></div>
+    <div class="card"><h2>Closed Revenue This Month</h2><div id="fClosedTm"></div><div class="foot"><span>Report: Closed Revenue This Month</span></div></div>
+  </section>
+</main>
+
+<script>
+// Data: Google Sheet "Homes Dashboard PT1 (Sales Display)", one tab per Salesforce report (Coefficient, hourly).
+// Each tab: row 1 = Coefficient banner, row 2 = headers, data from row 3. Read through the public gviz CSV endpoint
+// (sheet shared "Anyone with the link → Viewer"), so the page needs no API key and no login.
+const SHEET_ID = "1PHs79fyTNXbkDYRtv1Q4zK_coNx4LCfuPICt5vtHV4s";
+const RELOAD_MIN = 10;      // re-read the sheet every 10 minutes
+const ROTATE_SEC = 45;      // with Rotate on (or ?rotate=1), switch views every 45 s
+
+const RED = "#c23934", AMBER = "#ca8501", GREEN = "#00716b", GREEN_TEXT = "#19b3a8";
+// Same color bands as the Salesforce dashboard components
+const BANDS = {
+  apptToday: [33, 67], lm: [20, 42], vp: [1, 2], apptTw: [100, 200], show: [33, 67],
+};
+const GAUGES = {
+  deals:    [0, 25, 49, 75],
+  forecast: [0, 1166666, 3500000, 4666663],
+  closed:   [0, 1000000, 1500000, 2000000],
+};
+const PALETTE = ["#3296ed", "#77b9f2", "#9d53f2", "#e287f9", "#26aba4", "#f59f1c", "#58d68d", "#ff6f91", "#a0c4ff", "#ffd166"];
+const colorFor = (() => { const m = new Map(); return (k) => { if (!m.has(k)) m.set(k, PALETTE[m.size % PALETTE.length]); return m.get(k); }; })();
+["Sam Dogbe", "Joey Szal", "Ray O'Donnell", "David Choi", "Other"].forEach(colorFor);
+
+// ---------- data ----------
+function parseCSV(text) {
+  const rows = []; let row = [], f = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(f); f = ""; }
+    else if (c === "\n") { row.push(f); rows.push(row); row = []; f = ""; }
+    else if (c !== "\r") f += c;
+  }
+  if (f !== "" || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+async function readTab(name) {
+  const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=1&range=A2:Z&sheet=${encodeURIComponent(name)}&_=${Date.now()}`;
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) throw new Error(`"${name}": HTTP ${res.status}`);
+  const text = await res.text();
+  if (/^\s*</.test(text)) throw new Error(`"${name}": the sheet isn't shared (set it to Anyone with the link → Viewer)`);
+  const rows = parseCSV(text);
+  if (!rows.length) return [];
+  const head = rows[0].map((h) => h.trim());
+  return rows.slice(1).filter((r) => r.some((c) => String(c).trim() !== ""))
+    .map((r) => Object.fromEntries(head.map((h, i) => [h, (r[i] ?? "").trim()])));
+}
+const num = (v) => { const n = parseFloat(String(v ?? "").replace(/[$,\s]/g, "")); return isFinite(n) ? n : 0; };
+const uniq = (rows, key) => new Set(rows.map((r) => r[key]).filter(Boolean)).size;
+function groupSum(rows, by, valFn) { const m = new Map(); rows.forEach((r) => { const k = r[by] || "(blank)"; m.set(k, (m.get(k) || 0) + valFn(r)); }); return [...m.entries()].sort((a, b) => b[1] - a[1]); }
+function groupUniq(rows, by, key) { const m = new Map(); rows.forEach((r) => { const k = r[by] || "(blank)"; if (!m.has(k)) m.set(k, new Set()); if (r[key]) m.get(k).add(r[key]); }); return [...m.entries()].map(([k, s]) => [k, s.size]).sort((a, b) => b[1] - a[1]); }
+
+// ---------- formatting ----------
+const money = (v) => { const a = Math.abs(v), s = v < 0 ? "-" : ""; if (a >= 1e6) return `${s}$${(a / 1e6).toFixed(a >= 1e7 ? 0 : 1).replace(/\.0$/, "")}M`; if (a >= 1e3) return `${s}$${Math.round(a / 1e3)}K`; return `${s}$${Math.round(a)}`; };
+const band = (v, [lo, hi]) => (v < lo ? RED : v < hi ? AMBER : GREEN_TEXT);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function metric(id, value, color, text) {
+  const el = document.getElementById(id); const box = el.getBoundingClientRect();
+  const size = Math.max(48, Math.min(box.height * 0.62, box.width * 0.42, 150));
+  el.innerHTML = `<span style="color:${color};font-size:${size}px">${text ?? value}</span>`;
+}
+
+// Horizontal bars: one row per "by", stacked by "stackBy" (like Salesforce's stacked bar by Created By / Assigned)
+function stackedBars(id, rows, by, stackBy) {
+  const el = document.getElementById(id);
+  if (!rows.length) { el.innerHTML = `<div class="center" style="min-height:160px">No chart data.</div>`; return; }
+  const m = new Map(), stacks = new Set();
+  rows.forEach((r) => { const k = r[by] || "(blank)", s = r[stackBy] || "(blank)"; stacks.add(s); if (!m.has(k)) m.set(k, new Map()); m.get(k).set(s, (m.get(k).get(s) || 0) + 1); });
+  const list = [...m.entries()].map(([k, sm]) => [k, sm, [...sm.values()].reduce((a, b) => a + b, 0)]).sort((a, b) => b[2] - a[2]);
+  const max = Math.max(...list.map((x) => x[2]));
+  const order = [...stacks].sort((a, b) => colorOrder(a) - colorOrder(b));
+  el.innerHTML = `<div class="legend">${order.map((s) => `<span><i style="background:${colorFor(s)}"></i>${esc(s)}</span>`).join("")}</div>
+    <div class="bars">${list.map(([k, sm, tot]) => `<div class="bar"><div class="name" title="${esc(k)}">${esc(k)}</div><div class="track">${order.filter((s) => sm.get(s)).map((s) => `<span style="width:${(sm.get(s) / max) * 100}%;background:${colorFor(s)}" title="${esc(s)}: ${sm.get(s)}">${sm.get(s)}</span>`).join("")}</div><div class="val">${tot}</div></div>`).join("")}</div>`;
+}
+const colorOrder = (s) => { const i = PALETTE.indexOf(colorFor(s)); return i < 0 ? 99 : i; };
+
+function plainBars(id, pairs, fmt) {
+  const el = document.getElementById(id);
+  if (!pairs.length) { el.innerHTML = `<div class="center" style="min-height:160px">No chart data.</div>`; return; }
+  const max = Math.max(...pairs.map((p) => Math.abs(p[1])), 1);
+  el.innerHTML = `<div class="bars">${pairs.map(([k, v]) => `<div class="bar" style="grid-template-columns:130px 1fr 64px"><div class="name">${esc(k)}</div><div class="track"><span style="width:${Math.max(0, v) / max * 100}%;background:#3296ed"></span></div><div class="val">${fmt(v)}</div></div>`).join("")}</div>`;
+}
+
+function gauge(id, value, stops, fmt) {
+  const [, a, b, max] = stops, W = 320, H = 190, cx = W / 2, cy = 168, R = 130, T = 22;
+  const ang = (v) => Math.PI * (1 - Math.min(Math.max(v / max, 0), 1));
+  const pt = (v, r) => [cx + r * Math.cos(ang(v)), cy - r * Math.sin(ang(v))];
+  const arc = (v0, v1, col) => { const [x0, y0] = pt(v0, R), [x1, y1] = pt(v1, R); return `<path d="M${x0},${y0} A${R},${R} 0 0 1 ${x1},${y1}" stroke="${col}" stroke-width="${T}" fill="none"/>`; };
+  const ticks = [0, .2, .4, .6, .8, 1].map((f) => { const v = f * max, [x, y] = pt(v, R - 34); return `<text x="${x}" y="${y}" fill="#c9d6ee" font-size="11" text-anchor="middle" dominant-baseline="middle">${fmt(v)}</text>`; }).join("");
+  const [nx, ny] = pt(value, R - 18), pct = Math.round((value / max) * 100);
+  const col = value < a ? RED : value < b ? AMBER : GREEN_TEXT;
+  document.getElementById(id).innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%">${arc(0, a, RED)}${arc(a, b, AMBER)}${arc(b, max, GREEN)}${ticks}
+    <path d="M${cx - 9},${cy} L${nx},${ny} L${cx + 9},${cy} Z" fill="#fff"/><circle cx="${cx}" cy="${cy}" r="10" fill="#fff"/></svg>
+    <div class="gaugeVal" style="color:${col}">${fmt(value)} (${pct}%)</div>`;
+}
+
+function donut(id, pairs, maxSlices = 4) {
+  const el = document.getElementById(id);
+  if (!pairs.length) { el.innerHTML = `<div class="center" style="min-height:200px">No chart data.</div>`; return; }
+  let list = pairs.slice(0, maxSlices); const rest = pairs.slice(maxSlices).reduce((a, p) => a + p[1], 0); if (rest) list.push(["Other", rest]);
+  const total = list.reduce((a, p) => a + p[1], 0), R = 90, r = 58, cx = 110, cy = 110; let a0 = -Math.PI / 2;
+  const segs = list.map(([k, v]) => { const a1 = a0 + (v / total) * 2 * Math.PI, big = a1 - a0 > Math.PI ? 1 : 0;
+    const p = (ang, rad) => `${cx + rad * Math.cos(ang)},${cy + rad * Math.sin(ang)}`; const mid = (a0 + a1) / 2;
+    const s = `<path d="M${p(a0, R)} A${R},${R} 0 ${big} 1 ${p(a1, R)} L${p(a1, r)} A${r},${r} 0 ${big} 0 ${p(a0, r)} Z" fill="${colorFor(k)}" stroke="#0b1d3a" stroke-width="2"/>` +
+      (v / total > .06 ? `<text x="${cx + (R + r) / 2 * Math.cos(mid)}" y="${cy + (R + r) / 2 * Math.sin(mid)}" fill="#08142b" font-size="14" font-weight="700" text-anchor="middle" dominant-baseline="middle">${v}</text>` : "");
+    a0 = a1; return s; }).join("");
+  el.innerHTML = `<div style="display:flex;align-items:center;gap:14px"><svg viewBox="0 0 220 220" width="58%">${segs}<text x="${cx}" y="${cy}" fill="#fff" font-size="34" text-anchor="middle" dominant-baseline="middle">${total}</text></svg>
+    <div class="legend" style="flex-direction:column">${list.map(([k, v]) => `<span><i style="background:${colorFor(k)}"></i>${esc(k)} · ${v}</span>`).join("")}</div></div>`;
+}
+
+function funnel(id, pairs, fmt, title) {
+  const el = document.getElementById(id);
+  if (!pairs.length || !pairs.some((p) => p[1])) { el.innerHTML = `<div class="center" style="min-height:240px">No chart data.</div>`; return; }
+  const list = pairs.filter((p) => p[1] > 0), total = list.reduce((a, p) => a + p[1], 0), W = 300, H = 260, top = 0.9, bot = 0.3;
+  let y = 0; const segs = list.map(([k, v]) => { const h = (v / total) * H, w0 = top - (top - bot) * (y / H), w1 = top - (top - bot) * ((y + h) / H);
+    const s = `<path d="M${W / 2 - w0 * W / 2},${y} L${W / 2 + w0 * W / 2},${y} L${W / 2 + w1 * W / 2},${y + h} L${W / 2 - w1 * W / 2},${y + h} Z" fill="${colorFor(k)}" stroke="#0b1d3a" stroke-width="1.5"/>` +
+      (h > 16 ? `<text x="${W / 2}" y="${y + h / 2}" fill="#08142b" font-size="${h > 40 ? 18 : 12}" font-weight="600" text-anchor="middle" dominant-baseline="middle">${fmt(v)}</text>` : "");
+    y += h; return s; }).join("");
+  el.innerHTML = `<div style="text-align:center;font-size:12px;color:#c9d6ee;margin-bottom:4px">${title}: ${fmt(total)}</div>
+    <div style="display:flex;gap:10px;align-items:flex-start"><svg viewBox="0 0 ${W} ${H}" width="65%">${segs}</svg>
+    <div class="legend" style="flex-direction:column">${list.map(([k, v]) => `<span><i style="background:${colorFor(k)}"></i>${esc(k)} · ${fmt(v)}</span>`).join("")}</div></div>`;
+}
+
+// ---------- render ----------
+const TABS = ["APPT. Set Today", "LM APPT. Set Today", "VP APPT. Set Today", "APPT. Set TW", "Show rate for ISA 2.0 - Yesterday",
+  "In Persons Set Today", "In Persons Set TW", "Virtuals Set Today", "Virtuals Set TW",
+  "Deals Out of ARIP by Lead Source TQ", "Deals out of ARIP TM", "Forecasted Revenue out of ARIP TQ", "Projected Revenue out of ARIP QTD",
+  "Closed Revenue TQ", "Closed Revenue This Month"];
+let DATA = null;
+
+async function load() {
+  const errs = [];
+  const got = await Promise.all(TABS.map((t) => readTab(t).catch((e) => { errs.push(e.message); return []; })));
+  DATA = Object.fromEntries(TABS.map((t, i) => [t, got[i]]));
+  const err = document.getElementById("err");
+  if (errs.length) { err.textContent = "Couldn't read: " + errs.join(" · "); err.classList.remove("hide"); } else err.classList.add("hide");
+  document.getElementById("asof").innerHTML = `Updated <b>${new Date().toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</b>`;
+  render();
+}
+
+function render() {
+  if (!DATA) return;
+  const D = DATA;
+  // Daily / Weekly
+  const n = (t) => D[t].length;
+  metric("mApptToday", n("APPT. Set Today"), band(n("APPT. Set Today"), BANDS.apptToday));
+  metric("mLm", n("LM APPT. Set Today"), band(n("LM APPT. Set Today"), BANDS.lm));
+  metric("mVp", n("VP APPT. Set Today"), band(n("VP APPT. Set Today"), BANDS.vp));
+  metric("mApptTw", n("APPT. Set TW"), band(n("APPT. Set TW"), BANDS.apptTw));
+  const sr = D["Show rate for ISA 2.0 - Yesterday"], met = sr.reduce((a, r) => a + num(r["Show Rate"]), 0), rate = sr.length ? (met / sr.length) * 100 : 0;
+  metric("mShow", rate, band(rate, BANDS.show), sr.length ? `${rate.toFixed(1)}%` : "—");
+  document.getElementById("showN").textContent = sr.length ? `${met.toLocaleString()} met of ${sr.length.toLocaleString()}` : "";
+  stackedBars("bInToday", D["In Persons Set Today"], "Created By", "Assigned");
+  stackedBars("bInTw", D["In Persons Set TW"], "Created By", "Assigned");
+  stackedBars("bVirToday", D["Virtuals Set Today"], "Created By", "Assigned");
+  stackedBars("bVirTw", D["Virtuals Set TW"], "Created By", "Assigned");
+
+  // Monthly / Quarterly
+  const dq = D["Deals Out of ARIP by Lead Source TQ"], fq = D["Forecasted Revenue out of ARIP TQ"], cq = D["Closed Revenue TQ"];
+  gauge("gDeals", uniq(dq, "Opportunity Name"), GAUGES.deals, (v) => Math.round(v).toString());
+  gauge("gForecast", fq.reduce((a, r) => a + num(r["Projected Net Revenue"]), 0), GAUGES.forecast, money);
+  gauge("gClosed", cq.reduce((a, r) => a + num(r["Total Net Revenue"]), 0), GAUGES.closed, money);
+  donut("dDeals", groupUniq(dq, "Opportunity Owner", "Opportunity Name"));
+  plainBars("bForecast", groupSum(fq, "Opportunity Owner", (r) => num(r["Projected Net Revenue"])), money);
+  plainBars("bClosed", groupSum(cq, "Opportunity Owner", (r) => num(r["Total Net Revenue"])), money);
+  funnel("fDealsTm", groupUniq(D["Deals out of ARIP TM"], "Opportunity Owner", "Opportunity Name"), (v) => String(v), "Unique deals");
+  funnel("fProj", groupSum(D["Projected Revenue out of ARIP QTD"], "Opportunity Owner", (r) => num(r["Projected Net Revenue"])), money, "Sum of Projected Net Revenue");
+  funnel("fClosedTm", groupSum(D["Closed Revenue This Month"], "Opportunity Owner", (r) => num(r["Total Net Revenue"])), money, "Sum of Total Net Revenue");
+}
+
+// ---------- views ----------
+let view = "daily", rotateTimer = null;
+function show(v) {
+  view = v;
+  document.getElementById("daily").classList.toggle("hide", v !== "daily");
+  document.getElementById("monthly").classList.toggle("hide", v !== "monthly");
+  document.getElementById("tDaily").classList.toggle("on", v === "daily");
+  document.getElementById("tMonthly").classList.toggle("on", v === "monthly");
+  render();
+}
+function toggleRotate(force) {
+  const on = force ?? !rotateTimer;
+  if (rotateTimer) { clearInterval(rotateTimer); rotateTimer = null; }
+  if (on) rotateTimer = setInterval(() => show(view === "daily" ? "monthly" : "daily"), ROTATE_SEC * 1000);
+  document.getElementById("tRotate").classList.toggle("on", !!rotateTimer);
+}
+const params = new URLSearchParams(location.search);
+if (params.get("view") === "monthly") show("monthly");
+if (params.get("rotate") === "1") toggleRotate(true);
+window.addEventListener("resize", () => render());
+load();
+setInterval(load, RELOAD_MIN * 60 * 1000);
+</script>
+</body>
+</html>
